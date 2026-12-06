@@ -1,149 +1,28 @@
-// ═══════════════════════════════════════════════════════════════
-//  FIRESTORE DATABASE SCHEMA — Dashboard App
-//  Project: domains-41de5 (Firebase)
-//  Created for: E-Social Domains Dashboard
-// ═══════════════════════════════════════════════════════════════
+# Firestore schema and security notes
 
-// ═══════ DATABASE INSTANCE ═══════
+Project: `domains-41de5`  
+Database ID: `default` (named database; use `getFirestore(app, "default")`).
 
-// Database ID: "default"  (named database, NOT the implicit "(default)" one)
-// Location:   africa-south1
-// The SDK must pass the ID explicitly: getFirestore(app, "default")
-// (Both src/firebase.ts and scripts/seed-firestore.mjs already do this.)
+## Collections
+- `users/{uid}`: user profile. Wallet balance, role, points, tier, bonus slots, referral counters and registration counters are server-managed.
+- `users/{uid}/walletTransactions/{txId}`: immutable server-written ledger entries.
+- `domains/{fqdn}`: one document per fully qualified domain; created only by `registerDomain`.
+- `apiKeys/{keyId}`: user-owned API key metadata; only the owner can revoke.
+- `programApplications/{id}`, `moderatorApplications/{id}`: private applicant records; approval is admin-only.
+- `invitations/{id}`: private referral records; immutable from the client.
 
-// ═══════ COLLECTIONS ═══════
+## Security
+Firestore rules are in `firestore.rules`. There is intentionally no broad authenticated-user rule: Firestore rules are additive, so a broad allow would bypass collection-specific restrictions.
 
-// 1. users (root user profile + wallet info)
-//    Document ID = Firebase Auth UID
-//    ├── uid          : string  (auth uid)
-//    ├── email        : string  (user email)
-//    ├── displayName  : string  (full name)
-//    ├── photoURL     : string  (avatar data URL)
-//    ├── points       : number  (creator points balance)
-//    ├── tier         : string  (Bronze | Silver | Gold | Platinum)
-//    ├── role         : string  (member | admin | moderator)
-//    ├── invites      : number  (successful referrals count)
-//    ├── bonusSlots   : number  (remaining bonus slots)
-//    ├── programs     : array   ["creator", "ambassador", ...]
-//    ├── moderatorRoles: array  (held moderator positions)
-//    └── createdAt    : timestamp
+Deploy only after reviewing the rules against all live collections:
+`firebase deploy --only firestore:rules`
 
-// 2. users/{uid}/walletTransactions (sub-collection)
-//    Document ID = auto-id (or timestamp-based)
-//    ├── type          : string  (deposit | withdraw | purchase | referral)
-//    ├── amount        : number  (positive = credit, negative = debit)
-//    ├── label         : string  (description, e.g. "Top up", "Referral bonus")
-//    └── createdAt     : timestamp
+Cloud Functions are in `functions/index.js`. Deploy with:
+`firebase deploy --only functions`
 
-// 3. apiKeys (user-owned API keys)
-//    Document ID = auto-id
-//    ├── uid           : string  (Firebase Auth UID)
-//    ├── name          : string  (user-defined label)
-//    ├── prefix        : string  (first 16 chars of full key)
-//    ├── keyHash       : string  (SHA-256 hex of full key, never shown)
-//    ├── revoked       : boolean
-//    └── createdAt     : timestamp
+The `registerDomain` callable uses the user's profile document as a transactional counter lock, so concurrent registrations for one account serialize. Existing auto-ID domain documents must be reconciled/migrated before enabling this counter for accounts that already own domains.
 
-// 4. invitations (referral tracking)
-//    Document ID = invite UID or auto-id
-//    ├── inviterId     : string  (referrer auth uid)
-//    ├── inviteeEmail  : string  (referred user email, if known)
-//    ├── status        : string  (pending | accepted | expired)
-//    ├── inviteLink    : string  (full referral URL with ?ref=<uid>)
-//    └── createdAt     : timestamp
+Wallet withdrawals/purchases are server-side and atomic. Deposits are deliberately rejected by the callable: implement and deploy a payment-provider webhook that verifies the provider signature, amount, currency, transaction status and idempotency before crediting a wallet. Do not expose a client-callable deposit operation.
 
-// 5. programApplications (creator program applications)
-//    Document ID = auto-id
-//    ├── userId        : string  (applicant auth uid)
-//    ├── programId     : string  (creator | ambassador | beta-tester | translator | community-support)
-//    ├── status        : string  (pending | approved | rejected)
-//    ├── submittedAt   : timestamp
-//    ├── resume        : string  (optional link)
-//    └── coverLetter   : string  (optional text)
-
-// 6. moderatorApplications (moderator position applications)
-//    Document ID = auto-id
-//    ├── userId        : string  (applicant auth uid)
-//    ├── positionId    : string  (community-moderator | abuse-moderator | forum-moderator | marketplace-moderator)
-//    ├── status        : string  (pending | approved | rejected)
-//    ├── submittedAt   : timestamp
-//    ├── motivation    : string  (why they want to moderate)
-//    └── seatsAvailable: number (current seats open for this position)
-
-// 7. domains (domain registrations — written by the app and scripts/register-domain.mjs)
-//    Document ID = auto-id
-//    ├── name      : string  (fully-qualified domain, e.g. "maskedes.us.kg")
-//    ├── userId    : string  (owner auth uid)
-//    ├── status    : string  ("permanent / free")
-//    └── createdAt : timestamp
-
-// ═══════ SECURITY RULES (READY-TO-PUBLISH) ═══════
-
-/*
-Paste this into: Firebase Console → Firestore Database → Rules
-Then click: Review and publish → Confirm → Change to production mode
-*/
-
-service cloud.firestore {
-  match /databases/{database}/documents {
-    allow read, write: if request.auth != null;
-
-    // users collection — user can only access their own document
-    match /users/{userId} {
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      match /profile { allow read, update: if request.auth != null && request.auth.uid == userId; }
-      match /walletTransactions/{txId} {
-        allow read: if request.auth != null && request.auth.uid == userId;
-        allow create: if request.auth != null && request.auth.token.admin == true;
-        allow update, delete: false;
-      }
-    }
-
-    // apiKeys — users see/manage only their own keys
-    match /apiKeys/{keyId} {
-      allow read, update, delete: if request.auth != null && request.auth.uid == resource.data.uid;
-      allow create: if request.auth != null && request.auth.uid == request.resource.data.uid;
-    }
-
-    // invitations — referral tracking
-    match /invitations/{invId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth != null && request.auth.uid == resource.data.inviterId;
-    }
-
-    // program applications — open apply, admin updates
-    match /programApplications/{appId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
-    }
-
-    // moderator applications — open apply, admin updates
-    match /moderatorApplications/{appId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
-    }
-  }
-}
-
-// ═══════ SCHEMA NOTES ═══════
-
-// Points system (creator program):
-//   - Bronze  : 0     points  (default)
-//   - Silver  : 500   points
-//   - Gold    : 2000  points
-//   - Platinum: 5000  points
-// Awarded for: invitations (+50), referral sign-up (+25), program applications, moderator service.
-
-// API key security:
-//   - Client generates: edes_sk_<30 char random url-safe base64>
-//   - Stored: prefix (16 chars shown in UI) + SHA-256 hash (full key never stored)
-//   - Revoked keys kept for audit (revoked: true flag), never deleted.
-
-// Wallet transactions are server-only:
-//   - Created by Cloud Function (functions/index.js) via walletOperation()
-//   - Never created/updated/deleted by clients directly.
-//   - Signed amounts: positive = deposit/top-up/referral; negative = withdraw.
+## DNS API deployment blocker
+The current DNS proxy exists only as a Vite development-server plugin in `vite.config.ts`. The browser token helper alone does not secure a production API. Do not deploy DNS write access until a production server endpoint verifies Firebase ID tokens, checks domain ownership against Firestore, validates every record name is inside the owned zone, and uses a server-side Cloudflare secret. The Cloudflare credential must never be committed.
