@@ -47,3 +47,14 @@ E-social-Domains welcomes contributors and organizations interested in domain in
 Project communication currently uses GitLab issues and merge requests. Suggested role-based email aliases include `domains@`, `partners@`, `sponsors@`, `contributors@`, `maintainers@`, and `security@`. These are **routing suggestions, not confirmed active mailboxes**; configure and test them with your email provider before publishing them as contact addresses.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SPONSORS.md](SPONSORS.md), [MAINTAINERS.md](MAINTAINERS.md), and [SECURITY.md](SECURITY.md).
+
+
+## 📄 License
+
+This project is licensed under the **Apache License 2.0**. You may use,
+modify, and redistribute the project under its terms. The license also
+includes an express patent grant and conditions for redistribution.
+
+See [LICENSE](LICENSE) for the complete terms.
+
+SPDX-License-Identifier: Apache-2.0
