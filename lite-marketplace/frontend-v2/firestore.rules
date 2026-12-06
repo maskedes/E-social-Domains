@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function owner(uid) { return signedIn() && request.auth.uid == uid; }
+    function admin() { return signedIn() && request.auth.token.admin == true; }
+    function protectedUserFields() {
+      return ['walletBalance','role','points','tier','bonusSlots','invites','programs','moderatorRoles','domainRegistrationCount'];
+    }
+
+    match /users/{uid} {
+      allow read: if owner(uid) || admin();
+      allow create: if owner(uid)
+        && !request.resource.data.keys().hasAny(['walletBalance','tier','domainRegistrationCount'])
+        && request.resource.data.get('role','member') == 'member'
+        && request.resource.data.get('points',0) == 0
+        && request.resource.data.get('invites',0) == 0
+        && request.resource.data.get('bonusSlots',0) == 0
+        && request.resource.data.get('programs',[]).size() == 0
+        && request.resource.data.get('moderatorRoles',[]).size() == 0;
+      allow update: if owner(uid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedUserFields());
+      allow delete: if false;
+
+      match /walletTransactions/{txId} {
+        allow read: if owner(uid) || admin();
+        allow write: if false;
+      }
+      match /{nested=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /domains/{domainId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || admin());
+      allow create: if false;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'locked','lockedAt','whois_privacy','whois_privacy_at',
+          'nameservers','nameserversUpdatedAt','dnsConfigured','notes'
+        ]);
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    match /apiKeys/{keyId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.revoked == false
+        && request.resource.data.keyHash is string
+        && request.resource.data.prefix is string;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /programApplications/{appId} {
+      allow read: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if admin();
+      allow delete: if false;
+    }
+
+    match /moderatorApplications/{appId} {
+      allow read: if admin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if admin();
+      allow delete: if false;
+    }
+
+    match /invitations/{inviteId} {
+      allow read: if signedIn() && (resource.data.inviterId == request.auth.uid || resource.data.newUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.inviterId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // No implicit access to collections not explicitly listed above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
