@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import { onAuthStateChanged, getRedirectResult, User } from 'firebase/auth';
 import { auth } from './firebase';
 import { Sidebar } from './components/Sidebar';
 import { TopNav } from './components/TopNav';
@@ -22,6 +22,7 @@ import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import { ApiKeysScreen } from './screens/ApiKeysScreen';
 import { SplashScreen } from './components/SplashScreen';
 import { ensureProfile } from './services/profile';
+import { friendlyAuthError } from './services/authErrors';
 import styles from './AppLayout.module.css';
 
 const App: React.FC = () => {
@@ -39,6 +40,7 @@ const AppContent: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [bootDone, setBootDone] = useState(false);
+  const [redirectError, setRedirectError] = useState<string | null>(null);
   const [currentScreen, setCurrentScreen] = useState('register');
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
@@ -53,6 +55,11 @@ const AppContent: React.FC = () => {
     });
   }, []);
 
+  // Catch the result of a social sign-in that came back from a redirect
+  useEffect(() => {
+    getRedirectResult(auth).catch((err) => setRedirectError(friendlyAuthError(err)));
+  }, []);
+
   // keep the splash up briefly after boot so it fades instead of flickering
   useEffect(() => {
     if (loading) return;
@@ -61,7 +68,7 @@ const AppContent: React.FC = () => {
   }, [loading]);
 
   if (!bootDone) return <SplashScreen leaving={!loading} />;
-  if (!user) return <AuthScreen />;
+  if (!user) return <AuthScreen redirectError={redirectError} />;
 
   const renderScreen = () => {
     switch (currentScreen) {

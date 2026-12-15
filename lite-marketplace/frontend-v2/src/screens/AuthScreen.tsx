@@ -1,14 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import {
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,
-    signInWithPopup,
+    signInWithRedirect,
     GoogleAuthProvider,
     GithubAuthProvider,
     OAuthProvider,
 } from "firebase/auth";
 import { auth } from "../firebase";
+import { friendlyAuthError } from '../services/authErrors';
 import styles from './AuthScreen.module.css';
 
 /* ── Brand icons (inline SVG) ─────────────────────────────────────── */
@@ -38,7 +39,12 @@ const GitHubIcon: React.FC = () => (
 
 type Mode = 'signin' | 'signup';
 
-export const AuthScreen: React.FC = () => {
+interface AuthScreenProps {
+    /** Error produced when returning from a social redirect sign-in (handled in App). */
+    redirectError?: string | null;
+}
+
+export const AuthScreen: React.FC<AuthScreenProps> = ({ redirectError }) => {
     const [mode, setMode] = useState<Mode>('signin');
     const [email, setEmail] = useState('');
     const [pass, setPass] = useState('');
@@ -46,30 +52,9 @@ export const AuthScreen: React.FC = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const friendlyError = (err: any): string => {
-        const code: string = err?.code || '';
-        if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request'))
-            return 'Sign-in window was closed before finishing.';
-        if (code.includes('operation-not-allowed'))
-            return 'This sign-in provider is not enabled yet. Enable it in the Firebase console (Authentication → Sign-in method).';
-        if (code.includes('unauthorized-domain'))
-            return 'This domain is not authorized in the Firebase console (Authentication → Settings → Authorized domains).';
-        if (code.includes('account-exists-with-different-credential'))
-            return 'An account already exists with the same email but a different sign-in method.';
-        if (code.includes('invalid-email'))
-            return 'Please enter a valid email address.';
-        if (code.includes('weak-password'))
-            return 'Password should be at least 6 characters.';
-        if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found'))
-            return 'Incorrect email or password.';
-        if (code.includes('email-already-in-use'))
-            return 'An account with this email already exists. Try signing in instead.';
-        if (code.includes('too-many-requests'))
-            return 'Too many attempts. Please wait a moment and try again.';
-        if (code.includes('network-request-failed'))
-            return 'Network error. Check your connection and try again.';
-        return err?.message || 'Something went wrong. Please try again.';
-    };
+    useEffect(() => {
+        if (redirectError) setError(redirectError);
+    }, [redirectError]);
 
     const handleEmailAuth = async () => {
         if (!email || !pass) {
@@ -85,7 +70,7 @@ export const AuthScreen: React.FC = () => {
                 await createUserWithEmailAndPassword(auth, email, pass);
             }
         } catch (err: any) {
-            setError(friendlyError(err));
+            setError(friendlyAuthError(err));
         } finally {
             setLoading(false);
         }
@@ -98,10 +83,11 @@ export const AuthScreen: React.FC = () => {
         setError(null);
         setLoading(true);
         try {
-            await signInWithPopup(auth, provider);
+            // Redirect in this tab (no Google popup window); the result is
+            // caught by getRedirectResult in App on the way back.
+            await signInWithRedirect(auth, provider);
         } catch (err: any) {
-            setError(friendlyError(err));
-        } finally {
+            setError(friendlyAuthError(err));
             setLoading(false);
         }
     };
