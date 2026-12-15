@@ -122,4 +122,14 @@ const dnsApiPlugin = (): Plugin => {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), dnsApiPlugin()],
+  server: {
+    proxy: {
+      // Firebase sign-in helper, proxied so authDomain can be the dev origin
+      '/__/auth': {
+        target: 'https://domains-41de5.firebaseapp.com',
+        changeOrigin: true,
+        secure: true,
+      },
+    },
+  },
 })
