@@ -55,9 +55,19 @@ const AppContent: React.FC = () => {
     });
   }, []);
 
-  // Catch the result of a social sign-in that came back from a redirect
+  // Catch the result of a social sign-in that came back from a redirect.
+  // The result itself drives the signed-in state: onAuthStateChanged can fire
+  // (signed out) before the redirect exchange finishes, so relying on it alone
+  // leaves the user stuck on the auth screen.
   useEffect(() => {
-    getRedirectResult(auth).catch((err) => setRedirectError(friendlyAuthError(err)));
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result?.user) {
+          setUser(result.user);
+          ensureProfile(result.user).catch(() => { /* retried later */ });
+        }
+      })
+      .catch((err) => setRedirectError(friendlyAuthError(err)));
   }, []);
 
   // keep the splash up briefly after boot so it fades instead of flickering
