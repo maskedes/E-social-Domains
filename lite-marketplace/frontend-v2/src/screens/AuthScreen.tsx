@@ -116,7 +116,7 @@ export const AuthScreen: React.FC = () => {
         <div className={styles.container}>
             <div className={styles.card}>
                 <div className={styles.header}>
-                    <img src="/logo.png" alt="E-Domains" className={styles.logoImg} />
+                    <img src="/logo-colour.svg" alt="E-Domains" className={styles.logoImg} />
                     <p className={styles.subtitle}>
                         Your digital identity — <strong>free domains</strong> for everyone
                     </p>

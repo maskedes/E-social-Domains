@@ -62,7 +62,7 @@ export const TopNav: React.FC<TopNavProps> = ({ user, setScreen }) => {
     <header className={styles.topNav}>
       <div className={styles.topNavLeft}>
         <div style={{ marginRight: '24px', display: 'flex', flexDirection: 'column' }}>
-          <img src="/logo.png" alt="E-Domains" style={{ height: '26px', width: 'auto', objectFit: 'contain', margin: 0 }} />
+          <img src="/logo-colour.svg" alt="E-Domains" style={{ height: '30px', width: 'auto', objectFit: 'contain', margin: 0 }} />
           <span style={{ fontSize: '11px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
             <em>Your digital identity — <strong>{t('freeDomains')}</strong> for everyone</em>
           </span>

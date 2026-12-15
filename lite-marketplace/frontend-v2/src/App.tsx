@@ -20,6 +20,7 @@ import { useLanguage } from './contexts/LanguageContext';
 import { ToastProvider } from './components/Toast';
 import { ComingSoonScreen } from './screens/ComingSoonScreen';
 import { ApiKeysScreen } from './screens/ApiKeysScreen';
+import { SplashScreen } from './components/SplashScreen';
 import { ensureProfile } from './services/profile';
 import styles from './AppLayout.module.css';
 
@@ -37,6 +38,7 @@ const AppContent: React.FC = () => {
   const { t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [bootDone, setBootDone] = useState(false);
   const [currentScreen, setCurrentScreen] = useState('register');
   const [selectedDomain, setSelectedDomain] = useState<string | null>(null);
 
@@ -51,7 +53,14 @@ const AppContent: React.FC = () => {
     });
   }, []);
 
-  if (loading) return <div className={styles.loading}>{t('initializing')}</div>;
+  // keep the splash up briefly after boot so it fades instead of flickering
+  useEffect(() => {
+    if (loading) return;
+    const timer = setTimeout(() => setBootDone(true), 450);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  if (!bootDone) return <SplashScreen leaving={!loading} />;
   if (!user) return <AuthScreen />;
 
   const renderScreen = () => {
