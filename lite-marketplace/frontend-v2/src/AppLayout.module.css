@@ -150,7 +150,7 @@
 .navLabel {
   font-size: 13px;
   font-weight: 600;
-  color: #64748b;
+  color: var(--text-secondary, #64748b);
   white-space: nowrap;
   opacity: 0;
   transform: translateX(14px);
@@ -162,7 +162,7 @@
 .sidebarPanel:focus-within .navLabel {
   opacity: 1;
   transform: translateX(0);
-  color: #0f172a;
+  color: var(--text-primary);
 }
 
 .navItem:hover {
@@ -213,6 +213,7 @@
 }
 
 .topNavSearch {
+  position: relative;
   display: flex;
   align-items: center;
   background: var(--card-bg);
@@ -222,6 +223,52 @@
   gap: 8px;
   width: 300px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+/* Command-palette results under the search box */
+.searchResults {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  max-height: 330px;
+  overflow-y: auto;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  animation: dropdownFadeIn 0.2s ease-out;
+}
+
+.searchResultItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.searchResultActive {
+  background: var(--bg-secondary);
+  color: var(--accent-primary);
+}
+
+.searchResultIcon {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.searchEmpty {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .topNavInput {
@@ -395,8 +442,30 @@
   border: 2px solid #ffffff;
 }
 
-.dark-theme .notifBadge {
+:global(.dark-theme) .notifBadge {
   border-color: #0f172a;
+}
+
+/* Dark theme: sidebar text and icons stay white on the dark surface */
+:global(.dark-theme) .navItem,
+:global(.dark-theme) .navItem.active,
+:global(.dark-theme) .sidebar:hover .navLabel,
+:global(.dark-theme) .sidebarPanel:focus-within .navLabel {
+  color: #ffffff;
+}
+
+:global(.dark-theme) .navItem:hover {
+  background: #1e293b;
+  color: #ffffff;
+}
+
+:global(.dark-theme) .logout {
+  color: #f87171;
+}
+
+:global(.dark-theme) .logout:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
 }
 
 /* Theme variable updates for existing classes */
